@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>곱셈구구 게임</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- 시작 화면 -->
+  <div id="screen-start" class="screen active">
+    <div class="card">
+      <h1>✖️ 곱셈구구 게임</h1>
+      <p class="subtitle">2단부터 9단까지, 빠르고 정확하게!</p>
+
+      <div class="settings">
+        <div class="setting-group">
+          <label>게임 시간</label>
+          <div class="btn-group">
+            <button class="time-btn active" data-time="30">30초</button>
+            <button class="time-btn" data-time="60">60초</button>
+            <button class="time-btn" data-time="90">90초</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label>단 선택</label>
+          <div class="table-select">
+            <button class="select-all-btn" id="selectAllBtn">전체 선택</button>
+            <div class="table-checkboxes">
+              <label class="cb-label"><input type="checkbox" value="2" checked /> 2단</label>
+              <label class="cb-label"><input type="checkbox" value="3" checked /> 3단</label>
+              <label class="cb-label"><input type="checkbox" value="4" checked /> 4단</label>
+              <label class="cb-label"><input type="checkbox" value="5" checked /> 5단</label>
+              <label class="cb-label"><input type="checkbox" value="6" checked /> 6단</label>
+              <label class="cb-label"><input type="checkbox" value="7" checked /> 7단</label>
+              <label class="cb-label"><input type="checkbox" value="8" checked /> 8단</label>
+              <label class="cb-label"><input type="checkbox" value="9" checked /> 9단</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="startBtn" class="btn-primary">게임 시작</button>
+    </div>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="screen-game" class="screen">
+    <div class="game-header">
+      <div class="stat-box">
+        <span class="stat-label">점수</span>
+        <span class="stat-value" id="score">0</span>
+      </div>
+      <div class="timer-wrap">
+        <svg class="timer-ring" viewBox="0 0 80 80">
+          <circle class="ring-bg" cx="40" cy="40" r="34" />
+          <circle class="ring-progress" id="ringProgress" cx="40" cy="40" r="34" />
+        </svg>
+        <span id="timerDisplay" class="timer-text">60</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">연속 정답</span>
+        <span class="stat-value" id="streak">0</span>
+      </div>
+    </div>
+
+    <div class="question-area">
+      <div id="feedback" class="feedback"></div>
+      <div class="question-card">
+        <div id="question" class="question-text">7 × 8 = ?</div>
+      </div>
+      <div class="progress-info">
+        <span id="correctCount">0</span> 정답 /
+        <span id="totalCount">0</span> 시도
+      </div>
+    </div>
+
+    <div class="answer-area">
+      <input
+        type="number"
+        id="answerInput"
+        class="answer-input"
+        placeholder="정답 입력"
+        inputmode="numeric"
+        autocomplete="off"
+      />
+      <button id="submitBtn" class="btn-submit">확인</button>
+    </div>
+
+    <div id="speedBonus" class="speed-bonus hidden">⚡ 빠른 답변!</div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="screen-result" class="screen">
+    <div class="card result-card">
+      <h2 id="resultTitle">게임 종료!</h2>
+
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-value" id="resultScore">0</div>
+          <div class="result-stat-label">총 점수</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="resultAccuracy">0%</div>
+          <div class="result-stat-label">정확도</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="resultAvgTime">0.0s</div>
+          <div class="result-stat-label">평균 풀이 시간</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-value" id="resultMaxStreak">0</div>
+          <div class="result-stat-label">최고 연속 정답</div>
+        </div>
+      </div>
+
+      <div id="rankBadge" class="rank-badge"></div>
+
+      <div class="result-actions">
+        <button id="replayBtn" class="btn-primary">다시 하기</button>
+        <button id="homeBtn" class="btn-secondary">메인으로</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
