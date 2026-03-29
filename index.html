@@ -3,128 +3,163 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>곱셈구구 게임</title>
+  <title>PDF 학습지 생성기</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <!-- 시작 화면 -->
-  <div id="screen-start" class="screen active">
-    <div class="card">
-      <h1>✖️ 곱셈구구 게임</h1>
-      <p class="subtitle">2단부터 9단까지, 빠르고 정확하게!</p>
+  <div class="app-container">
+    <header class="app-header">
+      <h1>📚 PDF 학습지 생성기</h1>
+      <p class="app-desc">교과서 PDF를 업로드하면 AI가 Numbers/Excel 학습지를 자동 생성합니다</p>
+    </header>
 
-      <div class="settings">
-        <div class="setting-group">
-          <label>게임 시간</label>
-          <div class="btn-group">
-            <button class="time-btn active" data-time="30">30초</button>
-            <button class="time-btn" data-time="60">60초</button>
-            <button class="time-btn" data-time="90">90초</button>
+    <!-- Step 1: API Key -->
+    <section class="step-card" id="step-apikey">
+      <div class="step-header">
+        <span class="step-badge">1</span>
+        <h2>Claude API 키 입력</h2>
+      </div>
+      <div class="api-key-wrap">
+        <input
+          type="password"
+          id="apiKeyInput"
+          placeholder="sk-ant-api03-..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="btn-icon" id="toggleApiKey" title="표시/숨기기">👁</button>
+      </div>
+      <p class="hint">
+        API 키는 브라우저에만 저장되며 외부로 전송되지 않습니다.
+        <a href="https://console.anthropic.com/" target="_blank" rel="noopener">키 발급 →</a>
+      </p>
+    </section>
+
+    <!-- Step 2: PDF Upload -->
+    <section class="step-card" id="step-upload">
+      <div class="step-header">
+        <span class="step-badge">2</span>
+        <h2>교과서 PDF 업로드</h2>
+      </div>
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">📄</div>
+        <p>PDF 파일을 드래그하거나 클릭해서 선택</p>
+        <span class="drop-hint">최대 50페이지 분석 · 텍스트 기반 PDF 권장</span>
+        <input type="file" id="fileInput" accept=".pdf" hidden />
+      </div>
+      <div id="fileInfo" class="file-info hidden">
+        <span class="file-icon">📎</span>
+        <span id="fileName" class="file-name"></span>
+        <button class="btn-remove" id="removeFile">✕</button>
+      </div>
+
+      <!-- Options -->
+      <div class="options-grid">
+        <div class="option-group">
+          <label>문제 유형</label>
+          <div class="checkbox-list">
+            <label class="check-item">
+              <input type="checkbox" name="qtype" value="fill" checked /> 빈칸 채우기
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="qtype" value="ox" checked /> OX 문제
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="qtype" value="short" checked /> 단답형
+            </label>
+            <label class="check-item">
+              <input type="checkbox" name="qtype" value="essay" /> 서술형
+            </label>
           </div>
         </div>
-
-        <div class="setting-group">
-          <label>단 선택</label>
-          <div class="table-select">
-            <button class="select-all-btn" id="selectAllBtn">전체 선택</button>
-            <div class="table-checkboxes">
-              <label class="cb-label"><input type="checkbox" value="2" checked /> 2단</label>
-              <label class="cb-label"><input type="checkbox" value="3" checked /> 3단</label>
-              <label class="cb-label"><input type="checkbox" value="4" checked /> 4단</label>
-              <label class="cb-label"><input type="checkbox" value="5" checked /> 5단</label>
-              <label class="cb-label"><input type="checkbox" value="6" checked /> 6단</label>
-              <label class="cb-label"><input type="checkbox" value="7" checked /> 7단</label>
-              <label class="cb-label"><input type="checkbox" value="8" checked /> 8단</label>
-              <label class="cb-label"><input type="checkbox" value="9" checked /> 9단</label>
-            </div>
+        <div class="option-group">
+          <label>문제 수준</label>
+          <div class="radio-list">
+            <label class="radio-item">
+              <input type="radio" name="level" value="elementary" /> 초등
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="level" value="middle" checked /> 중등
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="level" value="high" /> 고등
+            </label>
           </div>
         </div>
-      </div>
-
-      <button id="startBtn" class="btn-primary">게임 시작</button>
-    </div>
-  </div>
-
-  <!-- 게임 화면 -->
-  <div id="screen-game" class="screen">
-    <div class="game-header">
-      <div class="stat-box">
-        <span class="stat-label">점수</span>
-        <span class="stat-value" id="score">0</span>
-      </div>
-      <div class="timer-wrap">
-        <svg class="timer-ring" viewBox="0 0 80 80">
-          <circle class="ring-bg" cx="40" cy="40" r="34" />
-          <circle class="ring-progress" id="ringProgress" cx="40" cy="40" r="34" />
-        </svg>
-        <span id="timerDisplay" class="timer-text">60</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">연속 정답</span>
-        <span class="stat-value" id="streak">0</span>
-      </div>
-    </div>
-
-    <div class="question-area">
-      <div id="feedback" class="feedback"></div>
-      <div class="question-card">
-        <div id="question" class="question-text">7 × 8 = ?</div>
-      </div>
-      <div class="progress-info">
-        <span id="correctCount">0</span> 정답 /
-        <span id="totalCount">0</span> 시도
-      </div>
-    </div>
-
-    <div class="answer-area">
-      <input
-        type="number"
-        id="answerInput"
-        class="answer-input"
-        placeholder="정답 입력"
-        inputmode="numeric"
-        autocomplete="off"
-      />
-      <button id="submitBtn" class="btn-submit">확인</button>
-    </div>
-
-    <div id="speedBonus" class="speed-bonus hidden">⚡ 빠른 답변!</div>
-  </div>
-
-  <!-- 결과 화면 -->
-  <div id="screen-result" class="screen">
-    <div class="card result-card">
-      <h2 id="resultTitle">게임 종료!</h2>
-
-      <div class="result-stats">
-        <div class="result-stat">
-          <div class="result-stat-value" id="resultScore">0</div>
-          <div class="result-stat-label">총 점수</div>
-        </div>
-        <div class="result-stat">
-          <div class="result-stat-value" id="resultAccuracy">0%</div>
-          <div class="result-stat-label">정확도</div>
-        </div>
-        <div class="result-stat">
-          <div class="result-stat-value" id="resultAvgTime">0.0s</div>
-          <div class="result-stat-label">평균 풀이 시간</div>
-        </div>
-        <div class="result-stat">
-          <div class="result-stat-value" id="resultMaxStreak">0</div>
-          <div class="result-stat-label">최고 연속 정답</div>
+        <div class="option-group">
+          <label>AI 모델</label>
+          <select id="modelSelect">
+            <option value="claude-sonnet-4-6">Sonnet 4.6 (권장)</option>
+            <option value="claude-opus-4-6">Opus 4.6 (고품질)</option>
+            <option value="claude-haiku-4-5-20251001">Haiku 4.5 (빠름/저렴)</option>
+          </select>
         </div>
       </div>
 
-      <div id="rankBadge" class="rank-badge"></div>
+      <button class="btn-primary btn-generate" id="generateBtn" disabled>
+        <span id="generateBtnText">학습지 생성하기</span>
+      </button>
+    </section>
+
+    <!-- Step 3: Progress -->
+    <section class="step-card hidden" id="step-progress">
+      <div class="step-header">
+        <span class="step-badge">3</span>
+        <h2>학습지 생성 중...</h2>
+      </div>
+      <div class="progress-steps">
+        <div class="prog-step" id="prog-extract">
+          <span class="prog-dot"></span>
+          <span class="prog-label">PDF 텍스트 추출</span>
+        </div>
+        <div class="prog-step" id="prog-ai">
+          <span class="prog-dot"></span>
+          <span class="prog-label">AI 문제 생성</span>
+        </div>
+        <div class="prog-step" id="prog-xlsx">
+          <span class="prog-dot"></span>
+          <span class="prog-label">학습지 파일 생성</span>
+        </div>
+      </div>
+      <div id="progressMsg" class="progress-msg">PDF를 분석하고 있습니다...</div>
+    </section>
+
+    <!-- Step 4: Result -->
+    <section class="step-card hidden" id="step-result">
+      <div class="step-header">
+        <span class="step-badge">✓</span>
+        <h2>학습지 완성!</h2>
+      </div>
+
+      <div class="result-summary" id="resultSummary"></div>
+
+      <div class="preview-container">
+        <h3 class="preview-title">미리보기</h3>
+        <div id="previewContent" class="preview-content"></div>
+      </div>
 
       <div class="result-actions">
-        <button id="replayBtn" class="btn-primary">다시 하기</button>
-        <button id="homeBtn" class="btn-secondary">메인으로</button>
+        <button class="btn-primary" id="downloadBtn">
+          📥 학습지 다운로드 (.xlsx)
+        </button>
+        <button class="btn-secondary" id="resetBtn">
+          다른 파일로 다시 생성
+        </button>
       </div>
+    </section>
+
+    <!-- Error -->
+    <div id="errorBox" class="error-box hidden">
+      <span class="error-icon">⚠️</span>
+      <span id="errorMsg"></span>
+      <button class="btn-close-error" id="closeError">✕</button>
     </div>
   </div>
 
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
