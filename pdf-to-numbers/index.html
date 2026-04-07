@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF → Numbers 변환기</title>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- ExcelJS (이미지 삽입 지원) -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- FileSaver -->
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header span { font-size: 1.5rem; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    /* 업로드 영역 */
+    .upload-zone {
+      border: 2px dashed #c0c0c5;
+      border-radius: 16px;
+      background: #fff;
+      text-align: center;
+      padding: 56px 24px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: #0071e3; background: #f0f6ff; }
+    .upload-zone .icon { font-size: 3rem; margin-bottom: 12px; }
+    .upload-zone p { color: #6e6e73; font-size: 0.95rem; margin-top: 6px; }
+    .upload-zone strong { font-size: 1.1rem; }
+    #file-input { display: none; }
+
+    /* 설정 바 */
+    .settings-bar {
+      display: none;
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-top: 20px;
+      gap: 24px;
+      flex-wrap: wrap;
+      align-items: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .settings-bar.visible { display: flex; }
+    .setting-group { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+    .setting-group label { font-weight: 500; white-space: nowrap; }
+    select, input[type=text] {
+      border: 1px solid #d0d0d5;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.88rem;
+      background: #fafafa;
+    }
+
+    /* 페이지 선택 */
+    .page-section { display: none; margin-top: 24px; }
+    .page-section.visible { display: block; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .section-header h2 { font-size: 1rem; font-weight: 600; }
+    .btn-group { display: flex; gap: 8px; }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    button:hover { opacity: .85; }
+    .btn-secondary { background: #e8e8ed; color: #1d1d1f; }
+    .btn-primary {
+      background: #0071e3;
+      color: #fff;
+      padding: 10px 24px;
+      font-size: 0.95rem;
+      border-radius: 10px;
+    }
+    .btn-download {
+      background: #34c759;
+      color: #fff;
+      padding: 12px 28px;
+      font-size: 1rem;
+      border-radius: 10px;
+    }
+
+    /* 썸네일 그리드 */
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 14px;
+    }
+
+    .thumb-card {
+      background: #fff;
+      border-radius: 10px;
+      border: 2px solid #e0e0e0;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s;
+      user-select: none;
+    }
+    .thumb-card.selected {
+      border-color: #0071e3;
+      box-shadow: 0 0 0 3px rgba(0,113,227,.15);
+    }
+    .thumb-canvas-wrap {
+      width: 100%;
+      aspect-ratio: 0.707;
+      background: #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .thumb-canvas-wrap canvas { width: 100%; height: 100%; object-fit: contain; }
+    .thumb-label {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .thumb-check {
+      width: 16px; height: 16px;
+      border-radius: 4px;
+      border: 2px solid #c0c0c5;
+      background: #fff;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .1s, border-color .1s;
+    }
+    .thumb-card.selected .thumb-check {
+      background: #0071e3;
+      border-color: #0071e3;
+    }
+    .thumb-check::after {
+      content: '';
+      display: none;
+      width: 8px; height: 5px;
+      border-left: 2px solid #fff;
+      border-bottom: 2px solid #fff;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+    .thumb-card.selected .thumb-check::after { display: block; }
+
+    /* 변환 버튼 영역 */
+    .convert-bar {
+      display: none;
+      margin-top: 24px;
+      text-align: center;
+    }
+    .convert-bar.visible { display: block; }
+    .selected-count { font-size: 0.9rem; color: #6e6e73; margin-bottom: 12px; }
+
+    /* 진행바 */
+    .progress-wrap { display: none; margin-top: 20px; }
+    .progress-wrap.visible { display: block; }
+    .progress-label { font-size: 0.88rem; color: #6e6e73; margin-bottom: 6px; }
+    .progress-bar-bg {
+      background: #e0e0e5;
+      border-radius: 99px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: #0071e3;
+      border-radius: 99px;
+      transition: width .2s;
+      width: 0%;
+    }
+
+    /* 다운로드 영역 */
+    .download-wrap {
+      display: none;
+      margin-top: 24px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .download-wrap.visible { display: block; }
+    .download-wrap h3 { font-size: 1.1rem; margin-bottom: 6px; }
+    .download-wrap p { color: #6e6e73; font-size: 0.88rem; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>📄</span>
+  <h1>PDF → Numbers 변환기</h1>
+</header>
+
+<div class="container">
+
+  <!-- 업로드 -->
+  <div class="upload-zone" id="upload-zone">
+    <div class="icon">📂</div>
+    <strong>PDF 파일을 여기에 드래그하거나 클릭해서 선택하세요</strong>
+    <p>교과서 PDF를 업로드하면 페이지를 선택해 Numbers 파일로 변환합니다</p>
+    <input type="file" id="file-input" accept=".pdf" />
+  </div>
+
+  <!-- 설정 -->
+  <div class="settings-bar" id="settings-bar">
+    <div class="setting-group">
+      <label>해상도 (DPI)</label>
+      <select id="dpi-select">
+        <option value="150">150 DPI (빠름)</option>
+        <option value="200">200 DPI</option>
+        <option value="300" selected>300 DPI (권장)</option>
+        <option value="600">600 DPI (고화질)</option>
+      </select>
+    </div>
+    <div class="setting-group">
+      <label>시트 이름 접두어</label>
+      <input type="text" id="prefix-input" value="Page" maxlength="20" style="width:100px" />
+    </div>
+    <div class="setting-group" style="color:#6e6e73; font-size:0.85rem;">
+      파일: <strong id="file-name-label">—</strong>
+      &nbsp;|&nbsp; 총 <strong id="total-pages-label">0</strong>페이지
+    </div>
+  </div>
+
+  <!-- 페이지 선택 -->
+  <div class="page-section" id="page-section">
+    <div class="section-header">
+      <h2>변환할 페이지 선택</h2>
+      <div class="btn-group">
+        <button class="btn-secondary" id="btn-select-all">전체 선택</button>
+        <button class="btn-secondary" id="btn-deselect-all">전체 해제</button>
+      </div>
+    </div>
+    <div class="thumb-grid" id="thumb-grid"></div>
+  </div>
+
+  <!-- 변환 버튼 -->
+  <div class="convert-bar" id="convert-bar">
+    <div class="selected-count" id="selected-count">0개 선택됨</div>
+    <button class="btn-primary" id="btn-convert">Numbers 파일 생성</button>
+  </div>
+
+  <!-- 진행 -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-label" id="progress-label">준비 중...</div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-bar"></div>
+    </div>
+  </div>
+
+  <!-- 다운로드 -->
+  <div class="download-wrap" id="download-wrap">
+    <h3>✅ 변환 완료!</h3>
+    <p>다운로드 후 파일을 더블클릭하면 Numbers(또는 Excel)에서 자동으로 열립니다.<br>각 페이지가 별도 시트에 삽입되어 있습니다.</p>
+    <button class="btn-download" id="btn-download">파일 다운로드 (.xlsx)</button>
+  </div>
+
+</div>
+
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+  let pdfDoc = null;
+  let selectedPages = new Set();
+  let totalPages = 0;
+  let fileName = '';
+  let excelBlob = null;
+
+  const uploadZone  = document.getElementById('upload-zone');
+  const fileInput   = document.getElementById('file-input');
+  const settingsBar = document.getElementById('settings-bar');
+  const pageSection = document.getElementById('page-section');
+  const thumbGrid   = document.getElementById('thumb-grid');
+  const convertBar  = document.getElementById('convert-bar');
+  const progressWrap= document.getElementById('progress-wrap');
+  const downloadWrap= document.getElementById('download-wrap');
+  const selectedCount = document.getElementById('selected-count');
+
+  uploadZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => e.target.files[0] && loadPDF(e.target.files[0]));
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type === 'application/pdf') loadPDF(f);
+  });
+
+  async function loadPDF(file) {
+    fileName = file.name.replace(/\.pdf$/i, '');
+    document.getElementById('file-name-label').textContent = file.name;
+
+    const arrayBuffer = await file.arrayBuffer();
+    pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    totalPages = pdfDoc.numPages;
+    document.getElementById('total-pages-label').textContent = totalPages;
+
+    selectedPages = new Set([...Array(totalPages).keys()].map(i => i + 1));
+
+    settingsBar.classList.add('visible');
+    pageSection.classList.add('visible');
+    convertBar.classList.add('visible');
+    downloadWrap.classList.remove('visible');
+    progressWrap.classList.remove('visible');
+
+    await renderThumbnails();
+    updateCount();
+  }
+
+  async function renderThumbnails() {
+    thumbGrid.innerHTML = '';
+    for (let i = 1; i <= totalPages; i++) {
+      const card = document.createElement('div');
+      card.className = 'thumb-card selected';
+      card.dataset.page = i;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'thumb-canvas-wrap';
+      const canvas = document.createElement('canvas');
+      wrap.appendChild(canvas);
+
+      const label = document.createElement('div');
+      label.className = 'thumb-label';
+      const chk = document.createElement('div');
+      chk.className = 'thumb-check';
+      label.appendChild(chk);
+      label.appendChild(document.createTextNode(
+        `${document.getElementById('prefix-input').value || 'Page'} ${i}`
+      ));
+
+      card.appendChild(wrap);
+      card.appendChild(label);
+      thumbGrid.appendChild(card);
+
+      card.addEventListener('click', () => togglePage(card, i));
+
+      const page = await pdfDoc.getPage(i);
+      const vp = page.getViewport({ scale: 1.5 });
+      canvas.width = vp.width;
+      canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    }
+  }
+
+  function togglePage(card, pageNum) {
+    if (selectedPages.has(pageNum)) {
+      selectedPages.delete(pageNum);
+      card.classList.remove('selected');
+    } else {
+      selectedPages.add(pageNum);
+      card.classList.add('selected');
+    }
+    updateCount();
+  }
+
+  function updateCount() {
+    const n = selectedPages.size;
+    selectedCount.textContent = `${n}개 페이지 선택됨`;
+    document.getElementById('btn-convert').disabled = n === 0;
+  }
+
+  document.getElementById('btn-select-all').addEventListener('click', () => {
+    document.querySelectorAll('.thumb-card').forEach(c => {
+      c.classList.add('selected');
+      selectedPages.add(+c.dataset.page);
+    });
+    updateCount();
+  });
+
+  document.getElementById('btn-deselect-all').addEventListener('click', () => {
+    document.querySelectorAll('.thumb-card').forEach(c => c.classList.remove('selected'));
+    selectedPages.clear();
+    updateCount();
+  });
+
+  document.getElementById('prefix-input').addEventListener('input', () => {
+    document.querySelectorAll('.thumb-label').forEach((lbl, idx) => {
+      const prefix = document.getElementById('prefix-input').value || 'Page';
+      lbl.childNodes[1].nodeValue = `${prefix} ${idx + 1}`;
+    });
+  });
+
+  document.getElementById('btn-convert').addEventListener('click', async () => {
+    if (selectedPages.size === 0) return;
+
+    const dpi    = parseInt(document.getElementById('dpi-select').value);
+    const prefix = document.getElementById('prefix-input').value || 'Page';
+    const scale  = dpi / 72;
+    const sorted = [...selectedPages].sort((a, b) => a - b);
+
+    convertBar.classList.remove('visible');
+    progressWrap.classList.add('visible');
+    downloadWrap.classList.remove('visible');
+    excelBlob = null;
+
+    const progressBar   = document.getElementById('progress-bar');
+    const progressLabel = document.getElementById('progress-label');
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'PDF to Numbers Converter';
+
+    for (let step = 0; step < sorted.length; step++) {
+      const pageNum = sorted[step];
+      progressLabel.textContent = `페이지 ${pageNum} 변환 중... (${step + 1}/${sorted.length})`;
+      progressBar.style.width = `${((step + 1) / sorted.length) * 100}%`;
+
+      const page = await pdfDoc.getPage(pageNum);
+      const vp   = page.getViewport({ scale });
+
+      const canvas  = document.createElement('canvas');
+      canvas.width  = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+      const base64 = canvas.toDataURL('image/png').split(',')[1];
+
+      let sheetName = `${prefix} ${pageNum}`.slice(0, 31)
+        .replace(/[\/\\?*\[\]]/g, '-');
+
+      const ws = workbook.addWorksheet(sheetName);
+      const imgId = workbook.addImage({ base64, extension: 'png' });
+
+      const dispW = canvas.width  * (96 / dpi);
+      const dispH = canvas.height * (96 / dpi);
+
+      ws.getColumn(1).width = dispW / 7.0;
+      ws.getRow(1).height   = dispH * 0.75;
+
+      ws.addImage(imgId, {
+        tl: { col: 0, row: 0 },
+        ext: { width: dispW, height: dispH },
+      });
+
+      canvas.width = canvas.height = 0;
+    }
+
+    progressLabel.textContent = '파일 저장 중...';
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    excelBlob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    progressWrap.classList.remove('visible');
+    downloadWrap.classList.add('visible');
+    convertBar.classList.add('visible');
+  });
+
+  document.getElementById('btn-download').addEventListener('click', () => {
+    if (excelBlob) saveAs(excelBlob, `${fileName}_numbers.xlsx`);
+  });
+</script>
+</body>
+</html>
